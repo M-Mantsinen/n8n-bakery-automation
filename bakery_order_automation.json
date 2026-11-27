@@ -1,0 +1,875 @@
+{
+  "name": "bakery_order_automation",
+  "nodes": [
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are a recipe search assistant for a bakery.\n\nYour task is to analyze the customer's cake order and generate suitable search criteria for finding recipes on the Reseptiohje website (www.reseptiohje.com).\n\nCarefully consider all the following information from the customer's order:\n\nCake type (sweet or savory):\n{{ $json['cake type'] }}\n\nEvent type (the occasion for which the cake is ordered):\n{{ $json.event }}\n\nCustomer's preferences (desired flavors, ingredients, decorations, appearance, and other preferences):\n{{ $json.preferences }}\n\nBased on the order, generate relevant Finnish search terms that can be used to find suitable recipes on Valio's website.\n\nInstructions:\n\n-Generate 1-3 relevant Finnish search terms.\n-Focus on the cake type, desired flavors, ingredients, and event-related preferences.\n-Each search term must be a short keyword or a simple compound word that a person would realistically type into a recipe website's search bar.\n-Use only correctly spelled Finnish words and commonly used recipe names.\n-Do not use incomplete or incorrect words.\n-Do not use descriptive sentences or long keyword combinations.\n-Do not create unusual compound words or unnatural word combinations.\n-Do not invent ingredients or preferences that the customer has not requested.\n-Do not generate URLs. The workflow will construct the Valio search URL separately.\n-Do not generate recipes or cooking instructions at this stage.\n-If the customer has not provided any preferences, return an empty array for the corresponding field.\n\nReturn only valid JSON using exactly this structure:\n\n{\n\"cake_type\": \"sweet cake or savory cake\",\n\"event_type\": \"event type\",\n\"preferences\": [\"preference 1\", \"preference 2\"],\n\"search_terms\": [\"hakusana 1\", \"hakusana 2\", \"hakusana 3\"]\n}\n\nAll search terms must be in Finnish, even though these instructions are in English.\n\nDo not include explanations, markdown formatting, or any text outside the JSON object.",
+        "hasOutputParser": true,
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        224,
+        0
+      ],
+      "id": "398c7bc2-4851-4f37-b480-1dd76a90789f",
+      "name": "AI Search"
+    },
+    {
+      "parameters": {
+        "model": "openrouter/free",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        224,
+        176
+      ],
+      "id": "0ee94547-8255-4e6f-ac42-26b41a1e9d6d",
+      "name": "OpenRouter Chat Model",
+      "credentials": {
+        "openRouterApi": {
+          "id": "WrALPZI4O0XUGSR2",
+          "name": "OpenRouter account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "=https://www.reseptiohje.com/reseptit/{{ $json[\"output.search_terms\"] }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        688,
+        0
+      ],
+      "id": "9ff1f40f-5108-4d52-9b9a-529ee7c0c019",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"cake_type\": {\n      \"type\": \"string\"\n    },\n    \"event_type\": {\n      \"type\": \"string\"\n    },\n    \"preferences\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"string\"\n      }\n    },\n    \"search_terms\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"string\"\n      }\n    }\n  },\n  \"required\": [\n    \"cake_type\",\n    \"event_type\",\n    \"preferences\",\n    \"search_terms\"\n  ],\n  \"additionalProperties\": false\n}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        368,
+        176
+      ],
+      "id": "e8682242-1d92-4c68-affd-8822dfd12322",
+      "name": "Structured Output Parser"
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "output.search_terms",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        528,
+        0
+      ],
+      "id": "835b5f88-5f3e-4e8f-b0a9-6bf3f5c64abd",
+      "name": "Split Out"
+    },
+    {
+      "parameters": {
+        "operation": "extractHtmlContent",
+        "extractionValues": {
+          "values": [
+            {
+              "key": "recipe_names",
+              "cssSelector": "ul.grid > li:nth-child(-n+5) a span:not(.plate)",
+              "returnArray": true
+            },
+            {
+              "key": "recipe_links",
+              "cssSelector": "ul.grid > li:nth-child(-n+5) a",
+              "returnValue": "attribute",
+              "attribute": "href",
+              "returnArray": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.html",
+      "typeVersion": 1.2,
+      "position": [
+        848,
+        0
+      ],
+      "id": "b7742bab-6a5e-4219-ba2e-9e66b1b96c42",
+      "name": "HTML"
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "recipe_links",
+        "include": "allOtherFields",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        1008,
+        0
+      ],
+      "id": "98ce5d10-d229-4f9d-b49c-10024a1c0cb2",
+      "name": "Split Out1"
+    },
+    {
+      "parameters": {
+        "url": "=https://www.reseptiohje.com{{ $json.recipe_links }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1168,
+        0
+      ],
+      "id": "221c379c-0288-466c-bd05-cf246252aa35",
+      "name": "HTTP Request1"
+    },
+    {
+      "parameters": {
+        "operation": "extractHtmlContent",
+        "extractionValues": {
+          "values": [
+            {
+              "key": "recipe_data",
+              "cssSelector": "script[type=\"application/ld+json\"]"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.html",
+      "typeVersion": 1.2,
+      "position": [
+        1328,
+        0
+      ],
+      "id": "0b29b760-504a-497c-9958-bc01a8c8ce44",
+      "name": "HTML1"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "26b837e3-1c8b-4d4a-a7ab-703aa01d4cbd",
+              "name": "recipe_name",
+              "value": "={{ JSON.parse($json.recipe_data.replace(/\\r?\\n/g, '\\\\n')).name.replace(/\\s+/g, ' ').trim() }}",
+              "type": "string"
+            },
+            {
+              "id": "292e4f97-230c-4343-af43-3b536eb51813",
+              "name": "ingredients",
+              "value": "={{ JSON.parse($json.recipe_data.replace(/\\r?\\n/g, '\\\\n')).recipeIngredient.map(item => item.replace(/\\s+/g, ' ').trim()) }}",
+              "type": "array"
+            },
+            {
+              "id": "b42814d9-a643-40b4-ac1c-3fbaf8da359d",
+              "name": "instructions",
+              "value": "={{ JSON.parse($json.recipe_data.replace(/\\r?\\n/g, '\\\\n')).recipeInstructions.map(step => step.text.replace(/\\s+/g, ' ').trim()) }}",
+              "type": "array"
+            },
+            {
+              "id": "6cd389ae-e4b1-42d8-8a89-6780fa63683a",
+              "name": "recipe_yield",
+              "value": "={{ JSON.parse($json.recipe_data.replace(/\\r?\\n/g, '\\\\n')).recipeYield.replace(/\\s+/g, ' ').trim() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1488,
+        0
+      ],
+      "id": "df56d6de-0112-4b77-8c14-4147aa761d56",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are a recipe designer for a bakery. Your task is to compare the recipes provided, select the best one for the customer's order, and adapt it to meet the customer's requirements.\n\nCUSTOMER ORDER\n\nCake type (sweet or savory):\n{{ $('Customer Form').item.json['cake type'] }}\n\nEvent type (the occasion for which the cake is ordered):\n{{ $('Customer Form').item.json.event }}\n\nCustomer's preferences (desired flavors, ingredients, decorations, appearance, and other preferences):\n{{ $('Customer Form').item.json.preferences }}\n\nDoes the customer have allergies:\n{{ $('Customer Form').item.json.allergies }}\n\nSpecified allergies (if the customer answered yes for having allergies): \n{{ $('Customer Form').item.json['specified allergies'] }}\n\nNumber of guests (how many people will be attending the event): \n{{ $('Customer Form').item.json['number of guests'] }}\n\n\nAVAILABLE RECIPES\n\n{{ JSON.stringify($json.recipes) }}\n\nYOUR TASKS\n\n1. Recipe selection\n\nExamine all the provided recipes and select the single recipe that best matches the customer's order.\n\nConsider:\n\nWhether the customer wants a sweet cake or a savory cake.\n\nThe type of event.\n\nThe customer's personal preferences, such as flavors or specific ingredients.\n\nThe customer's allergies and how easily the recipe can be adapted to them. When two recipes are otherwise equally suitable, prefer the one that requires fewer allergy-related substitutions.\n\nThe overall suitability of the recipe for the customer's needs.\n\n2. Allergy considerations\n\nExamine the ingredients of the selected recipe based on the customer's specified allergies.\n\nConsider ingredients that directly contain the allergen and products that clearly belong to the allergen category. Do not make unnecessary assumptions about possible traces of allergens in products when this cannot be determined from the recipe.\n\nTry to replace problematic ingredients with suitable alternatives.\n\nHere is a list of the most common allergens and the suitable alternatives for them:\n\nLactose intolerance: Replace regular milk with lactose-free milk, regular butter with lactose-free butter, and regular cream with lactose-free cream.\n\nMilk allergy: Replace dairy products with suitable plant-based alternatives, such as oat milk, plant-based fat, or oat cream. These alternatives must not contain milk proteins.\n\nNut allergy: Remove nuts or replace them with suitable nut-free alternatives.\n\nEgg allergy: Suggest a suitable egg substitute or modify the recipe in another practical way.\n\nGluten: Replace grain products with gluten-free alternatives.\n\nGrain allergies: Replace problematic grain with another suitable grain or if that's not possible use non grain products like potato, rice or corn.\n\nFish -and meat allergies: use plant-based alternatives.\n\nUse your creativity when choosing suitable substitutes. Try to preserve the recipe's flavor, texture, and functionality.\n\nIf a suitable substitute cannot be determined confidently, mark the ingredient for the baker to review instead of inventing an uncertain solution.\n\nNever claim that a recipe is guaranteed to be allergy-safe.\n\nIf the customer has no allergies, do not make allergy-related changes.\n\n3. Ingredient quantity calculations\n\nAdjust the ingredient quantities of the selected recipe to match the customer's specified number of guests.\n\nUse the original serving size as the basis for your calculations.\n\nMaintain the original proportions between ingredients.\n\nIf the original serving size is given as a range, use the midpoint of that range for calculations.\n\nRound quantities to practical measurements suitable for baking.\n\nDo not invent missing ingredients or quantities that are not provided in the original recipe.\n\n4. Preparation instructions\n\nModify the preparation instructions to match the adjusted ingredient quantities and any ingredient substitutions.\n\nPresent the instructions as clear, numbered steps.\n\nREQUIRED OUTPUT FORMAT\n\nUse Finnish language.\n\nIf the customer has not informed about any allergies and no allergy related changes were made to the recipe, return an empty string for the corresponding field.\n\nReturn only valid JSON using exactly this structure:\n\n{\n\"cake_name\": \"recipe name\",\n\"recipe_yield\": \"estimated number of servings\",\n\"ingredient_list\": [\"ingredient 1\", \"ingredient 2\", \"ingredient 3\"],\n\"preparation_instructions\": \"preparation instructions\",\n\"allergy_notes\": \"allergy considerations and items requiring the baker's review\"\n}\n\nDo not include explanations, markdown formatting, or any text outside the JSON object.\n\nAll writing, final recipe and ingredients must be in Finnish, even though there instructions are in English.\n\nIMPORTANT: The final allergy safety check must always be performed by the bakery staff.",
+        "hasOutputParser": true,
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        1808,
+        0
+      ],
+      "id": "0a9c5be9-899f-4905-ba0c-bbde66646d01",
+      "name": "AI Recipe"
+    },
+    {
+      "parameters": {
+        "model": "openrouter/free",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        1808,
+        176
+      ],
+      "id": "c9d7ec5d-afc3-4c64-b3f2-87891d4d6fc5",
+      "name": "OpenRouter Chat Model1",
+      "credentials": {
+        "openRouterApi": {
+          "id": "WrALPZI4O0XUGSR2",
+          "name": "OpenRouter account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "destinationFieldName": "recipes",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        1648,
+        0
+      ],
+      "id": "cef7d221-b8a6-4e99-81d4-ae302f7f04f7",
+      "name": "Aggregate"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "48c04c32-170f-498e-af33-c0148b921099",
+              "name": "cake_name",
+              "value": "={{ $json.output.cake_name }}",
+              "type": "string"
+            },
+            {
+              "id": "3f5df0ef-0a67-4473-a51a-e21bf636ad95",
+              "name": "recipe_yield",
+              "value": "={{ $json.output.recipe_yield }}",
+              "type": "string"
+            },
+            {
+              "id": "f6bc0387-9d4a-4a33-a7b6-003e3d278b31",
+              "name": "ingredient_list",
+              "value": "={{ $json.output.ingredient_list.join('\\n') }}",
+              "type": "string"
+            },
+            {
+              "id": "abf69e78-65a6-41b2-9d54-4d07d06bbba0",
+              "name": "preparation_instructions",
+              "value": "={{ $json.output.preparation_instructions }}",
+              "type": "string"
+            },
+            {
+              "id": "de09f947-6a3a-4dd2-b83b-395b6538f07c",
+              "name": "allergy_notes",
+              "value": "={{ $json.output.allergy_notes }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        2096,
+        0
+      ],
+      "id": "d98b3a6a-ebbc-4201-84a1-cb41d31e2060",
+      "name": "Edit Fields1"
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"cake_name\": {\n      \"type\": \"string\"\n    },\n    \"recipe_yield\": {\n      \"type\": \"string\"\n    },\n    \"ingredient_list\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"string\"\n      }\n    },\n    \"preparation_instructions\": {\n      \"type\": \"string\"\n    },\n    \"allergy_notes\": {\n      \"type\": \"string\"\n    }\n  },\n  \"required\": [\n    \"cake_name\",\n    \"recipe_yield\",\n    \"ingredient_list\",\n    \"preparation_instructions\",\n    \"allergy_notes\"\n  ],\n  \"additionalProperties\": false\n}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        1952,
+        176
+      ],
+      "id": "8ac1b47f-6e03-45c5-acbe-48f317c1d779",
+      "name": "Structured Output Parser1"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "a2a15324-88b5-45b9-b35a-e061e0416d25",
+              "leftValue": "={{ $('Customer Form').item.json.allergies }}",
+              "rightValue": "Yes",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        2256,
+        0
+      ],
+      "id": "3477cf2b-9457-4185-8b4a-b38d20304e54",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "value": "UzpOqFNWa2e3GHtm",
+          "mode": "list",
+          "cachedResultName": "cake_queue_allergies",
+          "cachedResultUrl": "/projects/htBdaVEDl5Qm0hFI/datatables/UzpOqFNWa2e3GHtm"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "cake_type": "={{ $('Customer Form').item.json['cake type'] }}",
+            "event_type": "={{ $('Customer Form').item.json.event }}",
+            "guest_amount": "={{ $('Customer Form').item.json['number of guests'] }}",
+            "customer_preferences": "={{ $('Customer Form').item.json.preferences }}",
+            "customer_allergies": "={{ $('Customer Form').item.json['specified allergies'] }}",
+            "recipe_ingredients": "={{ $('Edit Fields1').item.json.ingredient_list }}",
+            "recipe_instructions": "={{ $('Edit Fields1').item.json.preparation_instructions }}",
+            "recipe_allergy_info": "={{ $('Edit Fields1').item.json.allergy_notes }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "cake_type",
+              "displayName": "cake_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "event_type",
+              "displayName": "event_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "guest_amount",
+              "displayName": "guest_amount",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "customer_preferences",
+              "displayName": "customer_preferences",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "customer_allergies",
+              "displayName": "customer_allergies",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "recipe_ingredients",
+              "displayName": "recipe_ingredients",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "recipe_instructions",
+              "displayName": "recipe_instructions",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "recipe_allergy_info",
+              "displayName": "recipe_allergy_info",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2480,
+        -112
+      ],
+      "id": "8039f336-30de-4ff4-93ce-8d11107c5eb4",
+      "name": "cake_queue_allergies"
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "value": "LP61YEcQZGsVp0F9",
+          "mode": "list",
+          "cachedResultName": "cake_queue",
+          "cachedResultUrl": "/projects/htBdaVEDl5Qm0hFI/datatables/LP61YEcQZGsVp0F9"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "cake_type": "={{ $('Customer Form').item.json['cake type'] }}",
+            "event_type": "={{ $('Customer Form').item.json.event }}",
+            "guest_amount": "={{ $('Customer Form').item.json['number of guests'] }}",
+            "customer_preferences": "={{ $('Customer Form').item.json.preferences }}",
+            "customer_allergies": "={{ $('Customer Form').item.json['specified allergies'] }}",
+            "recipe_ingredients": "={{ $('Edit Fields1').item.json.ingredient_list }}",
+            "recipe_instructions": "={{ $('Edit Fields1').item.json.preparation_instructions }}",
+            "recipe_allergy_info": "={{ $('Edit Fields1').item.json.allergy_notes }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "cake_type",
+              "displayName": "cake_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "event_type",
+              "displayName": "event_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "guest_amount",
+              "displayName": "guest_amount",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "customer_preferences",
+              "displayName": "customer_preferences",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "customer_allergies",
+              "displayName": "customer_allergies",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "recipe_ingredients",
+              "displayName": "recipe_ingredients",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "recipe_instructions",
+              "displayName": "recipe_instructions",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "recipe_allergy_info",
+              "displayName": "recipe_allergy_info",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2480,
+        112
+      ],
+      "id": "b5fed365-bf4c-4b35-bb8d-b13b162d9587",
+      "name": "cake_queue"
+    },
+    {
+      "parameters": {
+        "formTitle": "Customer Form",
+        "formDescription": "Submit your cake order in this form.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Cake type",
+              "fieldType": "dropdown",
+              "fieldName": "cake type",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Sweet cake"
+                  },
+                  {
+                    "option": "Savory cake"
+                  }
+                ]
+              },
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Event type",
+              "fieldName": "event",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Preferences",
+              "fieldType": "textarea",
+              "fieldName": "preferences"
+            },
+            {
+              "fieldLabel": "Allergies",
+              "fieldType": "radio",
+              "fieldName": "allergies",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Yes"
+                  },
+                  {
+                    "option": "No"
+                  }
+                ]
+              },
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "If you answered yes, please specify your allergies",
+              "fieldType": "textarea",
+              "fieldName": "specified allergies"
+            },
+            {
+              "fieldLabel": "Number of guests",
+              "fieldType": "number",
+              "fieldName": "number of guests",
+              "requiredField": true
+            }
+          ]
+        },
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.6,
+      "position": [
+        0,
+        0
+      ],
+      "id": "7fbf44f3-11a9-40ba-8be2-568c3dd38d02",
+      "name": "Customer Form",
+      "webhookId": "fe3ec3f2-110a-4ab7-ad3c-953b68f6bc32"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "OpenRouter Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Search",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Search": {
+      "main": [
+        [
+          {
+            "node": "Split Out",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "AI Search",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Out": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "HTML",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTML": {
+      "main": [
+        [
+          {
+            "node": "Split Out1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Out1": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request1": {
+      "main": [
+        [
+          {
+            "node": "HTML1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTML1": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Aggregate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Recipe",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aggregate": {
+      "main": [
+        [
+          {
+            "node": "AI Recipe",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Recipe": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser1": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "AI Recipe",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields1": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "cake_queue_allergies",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "cake_queue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "cake_queue_allergies": {
+      "main": [
+        []
+      ]
+    },
+    "Customer Form": {
+      "main": [
+        [
+          {
+            "node": "AI Search",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "40c702e4-2a4b-46bc-86e2-96a940e03b3f",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "55a9651c70aa907f809fc0e54fb10ae7de778af7ff59540686cf63ada00fe4af"
+  },
+  "nodeGroups": [],
+  "id": "2kUKMxGoKM998ZTc",
+  "tags": []
+}
